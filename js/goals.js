@@ -49,7 +49,7 @@ export const GOALS = [
     { id: 'g5_1', i: 'vent', c: 'teal', t: 'Ventilator circuit / Bacteria filter / Expiratory heater', d: 'Circuit 14 วัน · Filter 2 วัน (MR 950 : 7 วัน) · Servo duo guard 14 วัน', fix: [ { k: 'circuit', label: 'Ventilator circuit', kind: 'device' }, { k: 'filter', label: 'Bacteria filter', kind: 'device' }, { k: 'heater', label: 'Exp. heater servo duo guard', kind: 'device' } ] },
     { id: 'g5_2', i: 'suction', c: 'mint', t: 'Closed suction (7 วัน)', fix: [ { k: 'suction', label: 'Closed suction', kind: 'device' } ] },
     { id: 'g5_3', i: 'lung', c: 'pink', t: 'Ambu bag, test lung มีจุกปิด' },
-    { id: 'g5_4', i: 'drip', c: 'pink', t: 'Invasive line (calibrate, site check, เช็ควัน Exp)', fix: [ { k: 'aline', label: 'A-line', kind: 'device' }, { k: 'cvp', label: 'CVP', kind: 'device' }, { k: 'iap', label: 'IAP', kind: 'device' } ] },
+    { id: 'g5_4', i: 'drip', c: 'pink', t: 'Invasive line (calibrate, site check, เช็ควัน Exp)', fix: [ { k: 'aline', label: 'A-line', kind: 'device' }, { k: 'cline', label: 'C-line', kind: 'device' }, { k: 'cvp', label: 'CVP', kind: 'device' }, { k: 'iap', label: 'IAP', kind: 'device' } ] },
     { id: 'g5_5', i: 'tway', c: 'teal', t: 'T-way A / C สะอาด มีผ้าสีฟ้าห่อ' },
     { id: 'g5_6', i: 'drop', c: 'blue', t: 'ข้อต่อ T-way fix แน่น / ไม่มีน้ำหยด' },
     { id: 'g5_7', i: 'ng', c: 'peach', t: 'NG / OG (7 วัน)', fix: [ { k: 'ng', label: 'NG / OG', kind: 'device' } ] },
@@ -70,7 +70,7 @@ export const GOALS = [
   { short: 'พลัดตกหกล้ม', title: 'ลดอุบัติการณ์การพลัดตกหกล้ม', icon: I.rail, tone: 'peach', items: [
     { id: 'g9_1', i: 'hand', c: 'lilac', t: 'Restraint ไม่ผูกหลวมหรือแน่นไป' },
     { id: 'g9_2', i: 'rail', c: 'peach', t: 'ยกที่กั้นเตียงขึ้นทุกครั้ง' },
-    { id: 'g9_3', i: 'sign', c: 'pink', t: 'ติดป้ายเตือนตามระดับความเสี่ยง', chips: ['ปานกลาง 12–16 ป้ายเหลือง', 'สูง ≥ 17 ป้ายแดง'] } ] }
+    { id: 'g9_3', i: 'sign', c: 'pink', t: 'ติดป้ายเตือนตามระดับความเสี่ยง', d: 'ปานกลาง 12–16 ป้ายเหลือง · สูง ≥ 17 ป้ายแดง', fix: [ { k: 'fall', label: 'ระดับเสี่ยงพลัดตก', kind: 'choice', options: ['ต่ำ', 'ปานกลาง', 'สูง'] } ] } ] }
 ];
 export const PART_OF = [1, 1, 1, 1, 2, 2, 2, 2, 2];
 
@@ -93,3 +93,6 @@ export const DEV_TYPES = {
   cvp: { name: 'CVP', life: -1, icon: I.drip, tone: 'pink' },
   iap: { name: 'IAP', life: -1, icon: I.drip, tone: 'blue' }
 };
+
+// Fall-risk level recorded at admission: [label, pill class, sign]
+export const FALL = { 'ต่ำ': ['ต่ำ (< 12)', 'ok', 'ไม่ต้องติดป้าย'], 'ปานกลาง': ['ปานกลาง (12–16)', 'warn', 'ป้ายเหลือง'], 'สูง': ['สูง (≥ 17)', 'bad', 'ป้ายแดง'] };

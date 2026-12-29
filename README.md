@@ -43,6 +43,7 @@
    - Region: **Southeast Asia (Singapore)**
    - รอสร้างเสร็จ ~2 นาที
 3. เมนูซ้าย **SQL Editor** › **New query** › เปิดไฟล์ `supabase/schema.sql` คัดลอกทั้งหมดมาวาง › กด **Run**
+   จากนั้นทำแบบเดียวกันกับไฟล์ `supabase/002_staff_and_roles.sql` (สิทธิ์พยาบาล / หัวหน้า และกันบัญชีคนนอก)
    (ถ้าอยากได้ข้อมูลทดลอง 11 เตียง ให้ทำซ้ำกับไฟล์ `supabase/seed_test_data.sql`)
 4. **ปิดการสมัครเอง** (กันคนนอกสมัครเข้ามา):
    **Authentication** › **Sign In / Providers** › ปิด **Allow new users to sign up** และปิด **Confirm email** › Save
@@ -100,6 +101,20 @@
 
 ---
 
+## ตั้งค่าของหอ (ไฟล์ `js/settings.js`)
+
+รายชื่อหอผู้ป่วยปลายทาง (`WARDS`), ช่องทางติดต่อทีมพัฒนา (`CONTACTS`), ลิงก์วิดีโอสาธิต (`VIDEOS`) และเตียงมาตรฐาน (`BEDS`)
+
+## สิทธิ์ผู้ใช้
+
+| | พยาบาล (`nurse`) | หัวหน้า (`head`) |
+|---|---|---|
+| ประเมิน / จัดการผู้ป่วย / อุปกรณ์ | ได้ | ได้ |
+| แก้แบบประเมินย้อนหลัง | 7 วัน | ทั้งหมด |
+| ลบข้อมูล (ใน Supabase) | ไม่ได้ | ได้ |
+
+ตั้ง `role` และ `active` ได้ที่ Table Editor › `profiles` · บัญชีใหม่ที่ไม่ใช่ `@picu.local` ต้องตั้ง `active = true` ก่อนจึงเข้าได้
+
 ## ข้อควรรู้
 
 - **Supabase แผนฟรี** จะพักโปรเจกต์อัตโนมัติถ้าไม่มีการใช้งาน 7 วัน (กด Restore ได้) ใช้ทุกวันจะไม่โดนพัก
@@ -117,6 +132,7 @@ js/goals.js                           รายการตรวจ 9 Goal + �
 js/store.js                           เชื่อมฐานข้อมูล (Supabase / โหมดทดลอง)
 js/screens/*.js                       หน้าจอแต่ละหน้า
 supabase/schema.sql                   สร้างตาราง + กฎความปลอดภัย
+supabase/002_staff_and_roles.sql      สิทธิ์ผู้ใช้ (รันต่อจาก schema.sql)
 supabase/seed_test_data.sql           ข้อมูลทดลอง (ไม่บังคับ)
 netlify.toml / vercel.json           ตั้งค่า Netlify / Vercel
 ```

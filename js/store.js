@@ -2,6 +2,7 @@
 import { SUPABASE_URL, SUPABASE_ANON_KEY, USERNAME_DOMAIN } from './config.js';
 import { ALL_ITEMS, PART_OF } from './goals.js';
 import { todayISO, currentShift, addDaysISO } from './dates.js';
+import { mergeItems } from './logic.js';
 
 const useSupabase = !!(SUPABASE_URL && SUPABASE_ANON_KEY);
 const uid = () => (globalThis.crypto && crypto.randomUUID ? crypto.randomUUID() : 'id-' + Math.random().toString(36).slice(2) + Date.now());
@@ -22,7 +23,7 @@ function seed() {
   for (let i = 1; i <= 11; i++) {
     const n = String(i).padStart(2, '0');
     patients.push({ id: 'p' + n, code: 'P0' + n, bed: n, status: 'active', admitted_at: d(-9) + 'T08:00:00', discharged_at: null, discharge_reason: null,
-      baseline: { band1: 'ข้อมือซ้าย', band2: 'ข้อเท้าขวา', allergy: 'หัวเตียง', ettNo: '4.5', ettCm: '13', blow: '2', cuff: '20', cxr: '1.5', _meta: {} } });
+      baseline: { band1: 'ข้อมือซ้าย', band2: 'ข้อเท้าขวา', allergy: 'หัวเตียง', ettNo: '4.5', ettCm: '13', blow: '2', cuff: '20', cxr: '1.5', fall: ['ต่ำ', 'ปานกลาง', 'สูง'][i % 3], _meta: {} } });
   }
   patients.push({ id: 'p12', code: 'P012', bed: '02', status: 'discharged', admitted_at: d(-20) + 'T08:00:00', discharged_at: d(-2) + 'T14:00:00', discharge_reason: 'ย้ายไปหอผู้ป่วยอื่น', baseline: { _meta: {} } });
   const dev = (pid, type, start, exp, extra) => Object.assign({ id: uid(), patient_id: pid, type, start_date: start, exp_date: exp, no_exp: exp === null && type !== 'fc', removed_at: null, remove_reason: null, created_at: nowISO() }, extra || {});
@@ -98,11 +99,16 @@ const demo = {
   async getAssessment(id) { return clone(load().assessments.find((a) => a.id === id) || null); },
   async findAssessment(pid, date, shift) { return clone(load().assessments.find((a) => a.patient_id === pid && a.date === date && a.shift === shift) || null); },
   async listAssessments(from, to) { return clone(load().assessments.filter((a) => a.date >= from && a.date <= to)); },
-  async saveAssessment(a) {
-    const db = load(); const row = Object.assign({}, a, { updated_at: nowISO() });
-    const i = db.assessments.findIndex((x) => (a.id && x.id === a.id) || (x.patient_id === a.patient_id && x.date === a.date && x.shift === a.shift));
-    if (i >= 0) { row.id = db.assessments[i].id; db.assessments[i] = Object.assign(db.assessments[i], row); } else { row.id = row.id || uid(); db.assessments.push(row); }
-    save(db); return clone(i >= 0 ? db.assessments[i] : row);
+  async listPatientAssessments(pid) { return clone(load().assessments.filter((a) => a.patient_id === pid)); },
+  // Create the row if nobody has yet; never touches answers already saved
+  async createAssessment(a) {
+    const db = load(); const old = db.assessments.find((x) => x.patient_id === a.patient_id && x.date === a.date && x.shift === a.shift);
+    if (old) return clone(old);
+    const row = Object.assign({ id: uid(), results: {}, submitted: false }, a, { updated_at: nowISO() }); db.assessments.push(row); save(db); return clone(row);
+  },
+  async patchAssessment(id, items, fields) {
+    const db = load(); const a = db.assessments.find((x) => x.id === id); if (!a) throw new Error('ไม่พบแบบประเมินนี้');
+    Object.assign(a, fields || {}, { results: mergeItems(a.results, items), updated_at: nowISO() }); save(db); return clone(a);
   },
   async resetDemo() { ls.removeItem(KEY); }
 };
@@ -118,6 +124,11 @@ function sb() {
   return sbPromise;
 }
 function check({ data, error }) { if (error) throw new Error(error.message); return data; }
+// Supabase returns at most 1,000 rows per request, so read page by page
+async function all(q) {
+  const c = await sb(); const out = [];
+  for (let i = 0; ; i += 1000) { const rows = check(await q(c).order('id').range(i, i + 999)); out.push(...rows); if (rows.length < 1000) return out; }
+}
 
 const supa = {
   mode: 'supabase',
@@ -126,6 +137,7 @@ const supa = {
     const u = data && data.session && data.session.user; if (!u) return null;
     const prof = await c.from('profiles').select('*').eq('id', u.id).maybeSingle();
     const p = prof.data || {};
+    if (p.active === false) { await c.auth.signOut(); throw new Error('บัญชีนี้ยังไม่ได้รับอนุมัติ กรุณาติดต่อหัวหน้าหอ'); }
     return { id: u.id, username: p.username || u.email.split('@')[0], name: p.display_name || p.username || u.email.split('@')[0], role: p.role || 'nurse' };
   },
   async signIn(username, password) {
@@ -165,10 +177,26 @@ const supa = {
   },
   async getAssessment(id) { const c = await sb(); return check(await c.from('assessments').select('*').eq('id', id).maybeSingle()); },
   async findAssessment(pid, date, shift) { const c = await sb(); return check(await c.from('assessments').select('*').eq('patient_id', pid).eq('date', date).eq('shift', shift).maybeSingle()); },
-  async listAssessments(from, to) { const c = await sb(); return check(await c.from('assessments').select('*').gte('date', from).lte('date', to)); },
-  async saveAssessment(a) {
-    const c = await sb(); const row = Object.assign({}, a, { updated_at: nowISO() }); delete row.id;
-    return check(await c.from('assessments').upsert(row, { onConflict: 'patient_id,date,shift' }).select().single());
+  async listAssessments(from, to) { return all((c) => c.from('assessments').select('*').gte('date', from).lte('date', to)); },
+  async listPatientAssessments(pid) { return all((c) => c.from('assessments').select('*').eq('patient_id', pid)); },
+  // Create the row if nobody has yet; never touches answers already saved
+  async createAssessment(a) {
+    const c = await sb();
+    check(await c.from('assessments').upsert(Object.assign({ results: {}, submitted: false }, a, { updated_at: nowISO() }), { onConflict: 'patient_id,date,shift', ignoreDuplicates: true }));
+    return this.findAssessment(a.patient_id, a.date, a.shift);
+  },
+  // Read the newest row, merge only the changed items, and write only if nobody saved in between; otherwise try again
+  async patchAssessment(id, items, fields) {
+    const c = await sb();
+    for (let i = 0; i < 8; i++) {
+      const cur = await this.getAssessment(id); if (!cur) throw new Error('ไม่พบแบบประเมินนี้');
+      let at = nowISO(); if (Date.parse(at) <= Date.parse(cur.updated_at)) at = new Date(Date.parse(cur.updated_at) + 1).toISOString();
+      const row = Object.assign({}, fields || {}, { results: mergeItems(cur.results, items), updated_at: at });
+      const saved = check(await c.from('assessments').update(row).eq('id', id).eq('updated_at', cur.updated_at).select().maybeSingle());
+      if (saved) return saved;
+      await new Promise((r) => setTimeout(r, 80 + Math.random() * 250));
+    }
+    throw new Error('มีผู้บันทึกพร้อมกัน หรือบัญชีนี้ไม่มีสิทธิ์แก้แบบประเมินนี้');
   },
   async resetDemo() {}
 };

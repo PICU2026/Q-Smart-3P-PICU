@@ -1,7 +1,7 @@
 import { html, useState, useData, Icon, IC, AppBar, Nav, Spinner, ErrorBox, Overlay, toast } from '../ui.js';
 import { store } from '../store.js';
 import { GOALS, T, ALL_ITEMS, TOTAL, PART_OF } from '../goals.js';
-import { todayISO, currentShift, SHIFTS, shiftOf, thDate, hhmm } from '../dates.js';
+import { todayISO, currentShift, SHIFTS, shiftOf, hhmm, toISO } from '../dates.js';
 import { answered, partDone, failCount, assessStatus, bedLink, downloadCSV } from '../logic.js';
 
 // ---- shared report helpers (also used by the dashboard) ----
@@ -19,21 +19,21 @@ export function goalStats(asses) {
   });
 }
 const RLABEL = { p: 'ผ่าน', f: 'ไม่ผ่าน', n: 'N/A' };
-export function exportCSV(fmt, asses, patients, from, to) {
+export function exportCSV(fmt, asses, patients, from, to, tag) {
   const pOf = (id) => patients.find((p) => p.id === id) || { bed: '-', code: '-' };
   const rows = asses.slice().sort((a, b) => (a.date + a.shift + pOf(a.patient_id).bed).localeCompare(b.date + b.shift + pOf(b.patient_id).bed));
   let out;
   if (fmt === 'all') {
     out = [['วันที่', 'เวร', 'เตียง', 'Code', '% ครบ', 'สถานะ', 'Part 1 (15)', 'Part 2 (21)', 'ไม่ผ่าน (ข้อ)', 'ผู้ประเมิน Part 1', 'ผู้ประเมิน Part 2', 'อัปเดตล่าสุด']];
     rows.forEach((a) => { const p = pOf(a.patient_id); const c = cellOf(a);
-      out.push([a.date, shiftOf(a.shift).short, p.bed, p.code, Math.round(answered(a) / TOTAL * 100) + '%', c.tip, partDone(a, 1), partDone(a, 2), failCount(a), a.part1_by || '', a.mode === 2 ? a.part2_by || '' : '', a.updated_at ? a.updated_at.slice(0, 16).replace('T', ' ') : '']); });
+      out.push([a.date, shiftOf(a.shift).short, p.bed, p.code, Math.round(answered(a) / TOTAL * 100) + '%', c.tip, partDone(a, 1), partDone(a, 2), failCount(a), a.part1_by || '', a.mode === 2 ? a.part2_by || '' : '', a.updated_at ? toISO(new Date(a.updated_at)) + ' ' + hhmm(a.updated_at) : '']); });
   } else {
-    out = [['วันที่', 'เวร', 'เตียง', 'Code'].concat(ALL_ITEMS.map((it) => 'G' + (it.gi + 1) + '.' + (it.ii + 1) + ' ' + it.t)).concat(['หมายเหตุข้อที่ไม่ผ่าน', 'ผู้ประเมิน'])];
+    out = [['วันที่', 'เวร', 'เตียง', 'Code'].concat(ALL_ITEMS.map((it) => 'G' + (it.gi + 1) + '.' + (it.ii + 1) + ' ' + it.t)).concat(['หมายเหตุข้อที่ไม่ผ่าน / การแก้ไข', 'ผู้ประเมิน'])];
     rows.forEach((a) => { const p = pOf(a.patient_id);
-      const notes = ALL_ITEMS.filter((it) => a.results[it.id] && a.results[it.id].s === 'f').map((it) => 'G' + (it.gi + 1) + '.' + (it.ii + 1) + (a.results[it.id].note ? ': ' + a.results[it.id].note : '')).join(' | ');
+      const notes = ALL_ITEMS.filter((it) => a.results[it.id] && a.results[it.id].s === 'f').map((it) => 'G' + (it.gi + 1) + '.' + (it.ii + 1) + (a.results[it.id].note ? ': ' + a.results[it.id].note : '') + (a.results[it.id].fixed ? ' → แก้ไขแล้ว: ' + a.results[it.id].fixed.note + ' (' + a.results[it.id].fixed.by + ')' : ' → ยังไม่แก้')).join(' | ');
       out.push([a.date, shiftOf(a.shift).short, p.bed, p.code].concat(ALL_ITEMS.map((it) => (a.results[it.id] && RLABEL[a.results[it.id].s]) || '-')).concat([notes, [a.part1_by, a.part2_by].filter(Boolean).join(', ')])); });
   }
-  downloadCSV('PICU_' + (fmt === 'all' ? 'ภาพรวม' : 'รายGoal') + '_' + from + (to !== from ? '_ถึง_' + to : '') + '.csv', out);
+  downloadCSV('PICU_' + (tag ? tag + '_' : '') + (fmt === 'all' ? 'ภาพรวม' : 'รายGoal') + '_' + from + (to !== from ? '_ถึง_' + to : '') + '.csv', out);
   return rows.length;
 }
 
@@ -50,7 +50,7 @@ export function ExportDialog({ onClose, initialFmt }) {
     } catch (x) { toast('Export ไม่สำเร็จ: ' + x.message); } finally { setBusy(false); }
   };
   return html`<${Overlay} bottom label="Export ข้อมูล" onClose=${onClose}>
-    <b class="row" style="font-size: 17px; color: var(--ok)"><${Icon} d=${IC.excel} size=${24} />Export ข้อมูล (เปิดด้วย Excel ได้)</b>
+    <b class="row" style="font-size: 19.5px; color: var(--ok)"><${Icon} d=${IC.excel} size=${24} />Export ข้อมูล (เปิดด้วย Excel ได้)</b>
     ${[['all', 'รายงานภาพรวมทั้งหมด', 'สรุปรายเตียง: % ครบ, สถานะ, Part 1/2, ผู้ประเมิน'], ['goal', 'รายงานตาม Goal', 'แยกทุกข้อ G1–G9 (ผ่าน / ไม่ผ่าน / N/A) + หมายเหตุ']].map(([k, t, s]) => html`<label class=${'choice' + (fmt === k ? ' on' : '')} style="flex-direction: row; gap: 10px; padding: 10px; align-items: center">
       <input type="radio" name="fmt" checked=${fmt === k} onChange=${() => setFmt(k)} style="width: 20px; height: 20px; accent-color: #0B6A82" /><span><b class="small">${t}</b><br /><span class="xs muted">${s}</span></span></label>`)}
     <div class="grid2"><label class="field">ตั้งแต่<input class="input" type="date" value=${from} onChange=${(e) => setFrom(e.target.value)} /></label><label class="field">ถึง<input class="input" type="date" value=${to} onChange=${(e) => setTo(e.target.value)} /></label></div>
@@ -81,7 +81,7 @@ export function Report({ alerts }) {
         <button role="tab" aria-selected=${tab === 'goal'} class=${tab === 'goal' ? 'on' : ''} onClick=${() => setTab('goal')}>รายงานตาม Goal</button></div>
       <div class="row" style="gap: 6px"><label style="flex: 1"><span class="sr">วันที่</span><input class="input" type="date" value=${date} onChange=${(e) => setDate(e.target.value)} style="background: #fff" /></label>
         ${SHIFTS.map((s) => html`<button class=${'chip' + (shift === s.k ? ' on' : '')} style="min-height: 40px" aria-pressed=${shift === s.k} onClick=${() => setShift(s.k)}>${s.short}</button>`)}</div>
-      <div class="grid4">${[['ครบแล้ว', k.done, 'ok'], ['ตรวจไม่ครบ', k.part, 'warn'], ['มีข้อไม่ผ่าน', k.fail, 'bad'], ['ยังไม่เริ่ม', k.none, 'idle']].map(([l, v, c]) => html`<div class=${c} style="border-radius: 14px; padding: 7px 4px; text-align: center"><div style="font-size: 10px">${l}</div><b style="font-size: 18px">${v} เตียง</b></div>`)}</div>
+      <div class="grid4">${[['ครบแล้ว', k.done, 'ok'], ['ตรวจไม่ครบ', k.part, 'warn'], ['มีข้อไม่ผ่าน', k.fail, 'bad'], ['ยังไม่เริ่ม', k.none, 'idle']].map(([l, v, c]) => html`<div class=${c} style="border-radius: 14px; padding: 7px 4px; text-align: center"><div style="font-size: 12.5px">${l}</div><b style="font-size: 20px">${v} เตียง</b></div>`)}</div>
       ${tab === 'all' ? html`<section class="card" style="gap: 2px; overflow-x: auto">
           <table class="t"><thead><tr><th>เตียง</th><th style="text-align: center">ด · ช · บ</th><th>${shiftOf(shift).short}</th><th></th></tr></thead><tbody>
           ${patients.map((p) => { const a = aOf(p, shift); return html`<tr><td><b>${p.bed}</b><br /><span class="xs muted">${p.code}</span></td>
