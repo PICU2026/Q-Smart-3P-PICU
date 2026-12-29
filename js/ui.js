@@ -1,11 +1,11 @@
 import { h } from 'https://cdn.jsdelivr.net/npm/preact@10.23.1/+esm';
-import { useState, useEffect, useCallback } from 'https://cdn.jsdelivr.net/npm/preact@10.23.1/hooks/+esm';
+import { useState, useEffect, useCallback, useRef } from 'https://cdn.jsdelivr.net/npm/preact@10.23.1/hooks/+esm';
 import htm from 'https://cdn.jsdelivr.net/npm/htm@3.1.1/+esm';
 import { NURSE_TABLET, NURSE_WAVE, NURSE_CHEER, BED, LOGO } from './art.js';
 import { store } from './store.js';
 
 export const html = htm.bind(h);
-export { useState, useEffect, useCallback };
+export { useState, useEffect, useCallback, useRef };
 
 // Router: works with normal hash URLs and inside embedded previews
 export let currentPath = (location.hash || '#/').slice(1) || '/';
@@ -47,6 +47,7 @@ export const IC = {
   lock: 'M6 11h12v10H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3M12 15v2', excel: 'M6 3h9l4 4v14H6zM14 3v5h5M9 11l5 6M14 11l-5 6',
   logout: 'M14 4h5a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-5M10 17l-5-5 5-5M5 12h11', login: 'M10 17l5-5-5-5M15 12H3M14 4h5a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-5',
   pen: 'M4 20h4L19 9l-4-4L4 16z', refresh: 'M20 11a8 8 0 0 0-14.6-4.5M4 4v3h3M4 13a8 8 0 0 0 14.6 4.5M20 20v-3h-3', plus: 'M12 5v14M5 12h14',
+  history: 'M4 12a8 8 0 1 0 2.5-5.8M4 4v4h4M12 8v4l3 2', print: 'M7 8V3h10v5M7 17H4V8h16v9h-3M7 14h10v7H7z', chat: 'M4 5h16v11H9l-5 4zM8 9h8M8 12h5',
   book: 'M4 5c3-1 6-1 8 1 2-2 5-2 8-1v14c-3-1-6-1-8 1-2-2-5-2-8-1zM12 6v14', video: 'M3 5h18v14H3zM10 9l5 3-5 3z',
   eye: 'M2 12c1-2.5 5-7 10-7s9 4.5 10 7c-1 2.5-5 7-10 7S3 14.5 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
   eyeOff: 'M3 3l18 18M10.6 10.6a2 2 0 0 0 2.8 2.8M9.9 5.1A9.5 9.5 0 0 1 12 5c5 0 9 4.5 10 7a13 13 0 0 1-3 4M6.1 6.1C3.9 7.6 2.6 9.8 2 12c1 2.5 5 7 10 7 1.7 0 3.2-.5 4.6-1.2',
@@ -73,6 +74,8 @@ export function Nav({ active, alerts = 0 }) {
     ${NAV.map(([href, label, icon]) => html`<a href=${'#' + href} class=${active === href ? 'on' : ''} aria-current=${active === href ? 'page' : undefined}>
       <${Icon} d=${icon} size=${22} />${label}${href === '/alerts' && alerts > 0 && html`<span class="badge">${alerts}</span>`}</a>`)}
     <a href="#/patients" class="desk-only"><${Icon} d=${IC.users} size=${22} />จัดการผู้ป่วย</a>
+    <a href="#/history" class=${'desk-only' + (active === '/history' ? ' on' : '')}><${Icon} d=${IC.history} size=${22} />ประวัติย้อนหลัง</a>
+    <a href="#/manual" class=${'desk-only' + (active === '/manual' ? ' on' : '')}><${Icon} d=${IC.book} size=${22} />คู่มือการใช้งาน</a>
     <a href="#/dashboard" class=${'desk-only' + (active === '/dashboard' ? ' on' : '')}><${Icon} d=${IC.chart} size=${22} />Dashboard (KPI)</a>
     <div class="nav-foot">ทุกจุดคือความเสี่ยง<br />เช็คให้ครบ ปลอดภัยกว่า <span style="color: #F0365A">♥</span></div>
   </nav>`;

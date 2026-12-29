@@ -1,7 +1,8 @@
 // Date helpers. Dates are 'YYYY-MM-DD' strings in local time.
 export const MON = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
 export function toISO(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
-export function parseISO(s) { if (!s) return null; const p = String(s).slice(0, 10).split('-').map(Number); return new Date(p[0], p[1] - 1, p[2]); }
+// Timestamps (with a time part) are shown as the local day; plain dates are used as they are.
+export function parseISO(s) { if (!s) return null; if (String(s).length > 10) { const t = new Date(s); if (!isNaN(t)) return new Date(t.getFullYear(), t.getMonth(), t.getDate()); } const p = String(s).slice(0, 10).split('-').map(Number); return new Date(p[0], p[1] - 1, p[2]); }
 export function todayISO() { return toISO(new Date()); }
 export function addDaysISO(s, n) { const d = parseISO(s); d.setDate(d.getDate() + n); return toISO(d); }
 export function daysBetween(a, b) { return Math.round((parseISO(b) - parseISO(a)) / 86400000); }
@@ -18,3 +19,8 @@ export const SHIFTS = [
 ];
 export function currentShift(d) { const h = (d || new Date()).getHours(); return h < 8 ? 'ด' : h < 16 ? 'ช' : 'บ'; }
 export function shiftOf(k) { return SHIFTS.find((s) => s.k === k) || SHIFTS[1]; }
+export const SHIFT_ORDER = { 'ด': 0, 'ช': 1, 'บ': 2 };
+export function shiftStart(date, k) { const d = parseISO(date); d.setHours(SHIFT_ORDER[k] * 8, 0, 0, 0); return d; }
+export function shiftEnd(date, k) { return new Date(shiftStart(date, k).getTime() + 8 * 3600000); }
+export function localToISO(date, time) { return new Date(date + 'T' + (time || '00:00') + ':00').toISOString(); }
+export function nowHM() { return hhmm(new Date()); }

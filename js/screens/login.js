@@ -19,11 +19,11 @@ export function Login({ onLogin }) {
       <div class="row" style="justify-content: center; align-items: flex-end; gap: 2px">
         <${Nurse} pose="wave" w=${150} />
         <div class="bubble pop" style="margin-bottom: 70px; border-radius: 22px 22px 22px 6px">
-          <div style="font-size: 21px; font-weight: 700; color: var(--teal-d)">สวัสดีค่ะ !</div>
-          <div style="font-size: 13.5px; line-height: 1.45">พร้อมเช็คความเสี่ยง<br />กันหรือยัง <span class="pulse" style="display: inline-block; color: #F0365A">♥</span></div>
+          <div style="font-size: 23px; font-weight: 700; color: var(--teal-d)">สวัสดีค่ะ !</div>
+          <div style="font-size: 16px; line-height: 1.45">พร้อมเช็คความเสี่ยง<br />กันหรือยัง <span class="pulse" style="display: inline-block; color: #F0365A">♥</span></div>
         </div>
       </div>
-      <div class="desk-only" style="flex-direction: column; align-items: center; gap: 6px; text-align: center"><b style="font-size: 26px; color: var(--teal-d)">ระบบประเมินความเสี่ยงขณะรับส่งเวร</b><span class="muted">หอผู้ป่วยวิกฤตเด็ก (PICU) · 9 Goal · ติดตามอุปกรณ์และวัน Exp</span></div>
+      <div class="desk-only" style="flex-direction: column; align-items: center; gap: 6px; text-align: center"><b style="font-size: 28px; color: var(--teal-d)">ระบบประเมินความเสี่ยงขณะรับส่งเวร</b><span class="muted">หอผู้ป่วยวิกฤตเด็ก (PICU) · 9 Goal · ติดตามอุปกรณ์และวัน Exp</span></div>
       </div>
       <form class="card pop" style="padding: 20px 18px; gap: 14px; border-radius: 26px" onSubmit=${submit}>
         <label class="field">ชื่อผู้ใช้ (Username)
@@ -38,7 +38,7 @@ export function Login({ onLogin }) {
           <a href="#/forgot" class="small" style="font-weight: 600">ลืมรหัสผ่าน?</a>
         </div>
         ${err && html`<div class="alertbox bad" role="alert"><${Icon} d=${IC.warn} />${err}</div>`}
-        <button class="btn primary block" style="height: 54px; font-size: 17px" disabled=${busy}><${Icon} d=${IC.login} />${busy ? 'กำลังเข้าสู่ระบบ…' : 'เข้าสู่ระบบ'}</button>
+        <button class="btn primary block" style="height: 54px; font-size: 19.5px" disabled=${busy}><${Icon} d=${IC.login} />${busy ? 'กำลังเข้าสู่ระบบ…' : 'เข้าสู่ระบบ'}</button>
         ${store.mode === 'demo' && html`<div class="xs muted" style="text-align: center">โหมดทดลอง: ใช้ <b>nurse001</b> / <b>1234</b> (หรือ nurse002, head)</div>`}
       </form>
     </div>

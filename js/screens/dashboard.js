@@ -2,13 +2,13 @@ import { html, useState, useData, Icon, IC, Nurse, Bed, Logo, Nav, Spinner, Erro
 import { store } from '../store.js';
 import { T, TOTAL } from '../goals.js';
 import { todayISO, addDaysISO, currentShift, SHIFTS, shiftOf, thDate } from '../dates.js';
-import { answered, failCount, assessStatus, devStatus } from '../logic.js';
+import { answered, failCount, assessStatus, devStatus, completion, openFails } from '../logic.js';
 import { cellOf, goalStats, ExportDialog } from './report.js';
 
 export function Dashboard({ user, alerts }) {
   const [p, setP] = useState(7); const [exp, setExp] = useState(null);
   const today = todayISO(); const from = addDaysISO(today, -(p - 1)); const shift = currentShift();
-  const d = useData(() => Promise.all([store.listPatients('active'), store.listAssessments(from, today), store.listActiveDevices()]), [from]);
+  const d = useData(() => Promise.all([store.listPatients(), store.listAssessments(from, today), store.listActiveDevices()]), [from]);
   const head = html`<header class="appbar" style="display: block">
     <div style="max-width: 1240px; margin: 0 auto; display: flex; flex-wrap: wrap; align-items: center; gap: 12px">
       <a href="#/" class="iconbtn" aria-label="กลับหน้าหลัก"><${Icon} d=${IC.back} /></a>
@@ -20,15 +20,15 @@ export function Dashboard({ user, alerts }) {
   const nav = html`<${Nav} active="/dashboard" alerts=${alerts} />`;
   if (d.loading && !d.data) return html`<div class="phone">${head}<${Spinner} />${nav}</div>`;
   if (d.error) return html`<div class="phone">${head}<div class="content"><${ErrorBox} error=${d.error} /></div>${nav}</div>`;
-  const [patients, asses, devs] = d.data;
-  const doneN = asses.filter((a) => assessStatus(a) === 'done').length;
+  const [everyone, asses, devs] = d.data; const patients = everyone.filter((x) => x.status === 'active');
+  const c = completion(asses, everyone, from, today); const open = openFails(asses, patients).length;
   const fails = asses.reduce((s, a) => s + failCount(a), 0);
   const soon = devs.filter((x) => devStatus(x) === 'soon').length; const expd = devs.filter((x) => devStatus(x) === 'exp').length;
   const todayA = asses.filter((a) => a.date === today);
   const bedsDone = patients.filter((pt) => assessStatus(todayA.find((a) => a.patient_id === pt.id && a.shift === shift)) === 'done').length;
   const kpis = [
-    ['แบบประเมินที่ทำครบ', asses.length ? Math.round(doneN / asses.length * 100) + '%' : '–', doneN + ' / ' + asses.length + ' แบบ', 'info', IC.check],
-    ['ข้อที่ไม่ผ่าน', fails, 'ข้อ (ทุก Goal)', 'bad', IC.x],
+    ['แบบประเมินที่ทำครบ', c.total ? Math.round(c.done / c.total * 100) + '%' : '–', c.total ? c.done + ' / ' + c.total + ' เวรที่ควรประเมิน · ไม่ครบ ' + c.part + ' · ไม่ได้ทำ ' + c.none : 'ยังไม่มีเวรที่สิ้นสุด', 'info', IC.check],
+    ['ข้อที่ไม่ผ่าน', fails, 'ข้อ (ทุก Goal) · ยังไม่แก้ ' + open, 'bad', IC.x],
     ['อุปกรณ์ใกล้หมดอายุ', soon, 'ภายใน 1 วัน', 'warn', IC.clock],
     ['อุปกรณ์หมดอายุแล้ว', expd, 'ต้องติดตาม', 'bad', IC.warn],
     ['เตียงประเมินครบ (' + shiftOf(shift).short + ')', bedsDone + '/' + patients.length, 'วันนี้', 'blue', IC.bed]
@@ -39,14 +39,14 @@ export function Dashboard({ user, alerts }) {
       <section class="hero" style="padding: 14px 24px 0; flex-wrap: wrap; gap: 18px; border-radius: 26px">
         <${Nurse} pose="cheer" w=${120} />
         <div style="flex: 1 1 300px; padding-bottom: 18px; display: flex; flex-direction: column; gap: 6px">
-          <b style="font-size: 22px; color: var(--teal-d)">สวัสดีค่ะ ${user.name}</b>
+          <b style="font-size: 24px; color: var(--teal-d)">สวัสดีค่ะ ${user.name}</b>
           <div class="small">${shiftOf(shift).name}ประเมินครบ ${bedsDone} จาก ${patients.length} เตียง · อุปกรณ์ใกล้หมดอายุ ${soon} · หมดอายุแล้ว ${expd}</div>
           <div class="bubble" style="align-self: flex-start; font-weight: 600; color: var(--teal)">ทุกจุดคือความเสี่ยง เช็คให้ครบ ปลอดภัยกว่า <span style="color: #F0365A">♥</span></div></div>
         <div class="desk-only" style="padding-bottom: 10px"><${Bed} w=${170} /></div></section>
       <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px">
         ${kpis.map(([l, v, n, c, icon]) => html`<div class="card" style="flex-direction: row; align-items: center; gap: 14px; padding: 16px">
           <span class=${'tile ' + c} style="width: 52px; height: 52px; border-radius: 16px"><${Icon} d=${icon} size=${26} /></span>
-          <span><span class="small muted">${l}</span><br /><b style="font-size: 28px">${v}</b><br /><span class="xs muted">${n}</span></span></div>`)}</div>
+          <span><span class="small muted">${l}</span><br /><b style="font-size: 30px">${v}</b><br /><span class="xs muted">${n}</span></span></div>`)}</div>
       <div style="display: flex; flex-wrap: wrap; gap: 18px">
         <section class="card" style="flex: 1 1 340px; min-width: 0; padding: 18px"><h2>รายงานตาม Goal · % ข้อที่ผ่าน</h2>
           ${gs.map((g) => html`<div class="row" title=${'G' + (g.gi + 1) + ' ผ่าน ' + (g.pass == null ? '-' : g.pass + '%')}>
